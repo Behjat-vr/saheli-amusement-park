@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نشانه‌گیری اعشاری | شهربازی ساحلی</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#113e50;font:16px/1.7 Tahoma,Arial,sans-serif;background:linear-gradient(#8bddfa,#f3fbec 46%,#24bfc8 46%,#057e9c 78%,#ffe4a3 78%,#ffd38b);min-height:100svh}
+main{width:min(96%,620px);margin:auto;text-align:center;padding:12px 0 28px}
+nav,.hud{display:flex;align-items:center;justify-content:space-between;gap:6px}a,button{color:inherit;font:inherit;font-weight:bold;text-decoration:none;cursor:pointer;touch-action:manipulation}
+button,a{border:0;border-radius:22px;background:#fff9e9;padding:8px 16px}
+h1{font-size:clamp(20px,5vw,30px);margin:10px 0}h2{font-size:21px;margin:6px}p{margin:9px auto}
+.panel{background:#fffbec;padding:20px 14px;border:5px solid white;border-radius:24px;box-shadow:0 7px #c38947,0 16px 30px #00506c33}
+.primary{background:#ffd152;padding:10px 26px;box-shadow:0 4px #d39126;margin:8px auto}
+[hidden]{display:none!important}.scene{position:relative;overflow:hidden;border-radius:18px;background:linear-gradient(#70d5f7,#fff6c8 52%,#11b8c2 52%,#007d9b);padding:24px 0 36px;margin-bottom:16px}
+.scene:before{content:'☀️';position:absolute;left:8%;top:6%;font-size:40px}.scene:after{content:'⛵';position:absolute;right:5%;bottom:18%;font-size:48px}
+.target{display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle,#fffbe9 48%,var(--ring,#ef5946) 49% 59%,#fffbe9 60% 65%,var(--ring,#ef5946) 66%);box-shadow:0 5px #164c60,0 10px 12px #003d5055;border:3px solid white;padding:0;width:min(34vw,138px);aspect-ratio:1;font:bold clamp(17px,5vw,24px) Arial;direction:ltr;position:relative;margin:auto;animation:float 3s ease-in-out infinite alternate}
+@keyframes float{to{transform:translateY(7px) rotate(2deg)}}
+.target:nth-child(2){--ring:#1260ab;animation-delay:-2s}.target:nth-child(3){--ring:#008465;animation-delay:-1s}.target:nth-child(4){--ring:#9749b9;animation-delay:-2.5s}
+#field{display:grid;grid-template-columns:1fr 1fr;gap:20px 0;padding:16px 3% 26px;background:repeating-linear-gradient(175deg,#ffffff12 0 3px,transparent 4px 39px),linear-gradient(#18b6bf,#006b8b);border-radius:24px;border:5px solid #fff9db;margin-top:12px;cursor:crosshair}
+.target{cursor:crosshair}.hit{outline:5px solid #ffdc44}.miss{opacity:.52}
+#question{font:bold clamp(23px,6.6vw,36px) Arial;direction:ltr}.story#question{font:bold 17px/1.8 Tahoma;direction:rtl}
+.hud{background:#fffaf0;border-radius:18px;padding:8px 14px;font-weight:bold;font-size:15px}
+progress{width:96%;accent-color:#008775;height:12px}#solution{font:bold 22px/1.7 Arial;direction:ltr}
+#stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}#stats div{padding:10px;background:#daf4ed;border-radius:13px}
+@media(prefers-reduced-motion:reduce){.target{animation:none}}
+</style>
+<main><nav><a href="./index.html">‹ انتخاب غرفه</a><strong>شهربازی ساحلی 🎡</strong></nav>
+<h1>نشانه‌گیری اعشاری</h1>
+<section class="panel" id="intro"><div class="scene"><div class="target">4.5</div></div>
+<h2>مرور فصل سوم ریاضی ششم</h2><p>جمع، تفریق، ضرب و تقسیم اعشاری</p>
+<p>جواب را حساب کن و برای پرتاب توپ، هدف درست را لمس کن. مثلاً برای <bdi dir="ltr">3.7 + 0.8</bdi> هدف <bdi>4.5</bdi> را بزن.</p>
+<p>۲۰ سؤال داری. هر ۵ جواب درست یک ستاره می‌گیری.</p>
+<strong>یکشنبه ۲۲ آذر ۱۴۰۵ · ساعت ۱۲ تا ۲۲ به وقت تهران</strong>
+<div id="status" role="status">در حال بررسی زمان…</div>
+<button id="start" class="primary" hidden>شروع بازی</button></section>
+<section id="game" hidden><div class="hud"><span id="count"></span><span id="points"></span><span id="timer"></span></div>
+<progress max="20" value="0" id="bar"></progress><div class="panel"><div id="question" aria-live="polite"></div></div>
+<div id="field"></div>
+<div id="feedback" class="panel" hidden aria-live="polite"><h2 id="message"></h2><div id="solution"></div><div id="hint"></div><button id="next" class="primary">سؤال بعدی</button></div></section>
+<section id="result" class="panel" hidden><h2>کارنامهٔ نشانه‌گیری</h2><h2 id="sum"></h2><div id="stats"></div><p>برای ثبت رکورد کلاس از این کارنامه عکس بگیر.</p><button id="again" class="primary">دوباره بازی کن</button></section>
+</main><script>
+const el=id=>document.getElementById(id);
+const fa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
+const openAt=Date.parse('2026-12-13T12:00:00+03:30');
+const closeAt=Date.parse('2026-12-13T22:00:00+03:30');
+const symbols=['+','−','×','÷'],names=['جمع','تفریق','ضرب','تقسیم'];
+const hints=['ممیزها را زیر هم بنویس و از سمت راست جمع کن.','جای خالیِ رقم‌های اعشار را با صفر پر کن و از راست کم کن.','تعداد رقم‌های اعشار هر دو عدد را برای جای ممیز حاصل جمع کن.','اگر مقسوم‌علیه اعشاری است، ممیز هر دو عدد را به یک اندازه جابه‌جا کن تا مقسوم‌علیه طبیعی شود.'];
+const pick=n=>Math.floor(Math.random()*n);
+function shuffle(items){
+ for(let i=items.length-1;i>0;i--){
+  const j=pick(i+1);
+  [items[i],items[j]]=[items[j],items[i]];
+ }
+ return items;
+}
+const tidy=n=>Number(n.toFixed(4));
+function makeQuestion(op,index){
+ const advanced=index>=8;
+ let a=(11+pick(78))/10,b=(2+pick(8));
+ if(advanced)a=tidy(a+(1+pick(9))/100);
+ if(op<2||index>=4)b=(11+pick(29))/10;
+ if(op===1&&a<=b)a=tidy(a+b);
+ if(op===3)a=tidy(a*b);
+ const answer=tidy([a+b,a-b,a*b,a/b][op]);
+ const equation=a+' '+symbols[op]+' '+b;
+ const stories=['در دو پارچ '+a+' و '+b+' لیتر شربت داریم. روی هم چند لیتر شربت داریم؟',
+ 'از '+a+' متر طناب، '+b+' متر بریدیم. چند متر باقی ماند؟',
+ 'کف غرفه مستطیلی به طول '+a+' و عرض '+b+' متر است. مساحت آن چند متر مربع است؟',
+ 'یک قایق با سرعت ثابت در '+b+' دقیقه، '+a+' کیلومتر طی کرد. در هر دقیقه چند کیلومتر رفت؟'];
+ const choices=new Set([answer]);
+ for(const delta of shuffle([0.1,-0.1,1,-1,0.01,-0.01,0.5])){
+  const value=tidy(answer+delta);
+  if(value>0)choices.add(value);
+  if(choices.size===4)break;
+ }
+ return {op,equation,answer,choices:shuffle([...choices]),text:index>=15?stories[op]:equation+' = ?'};
+}
+function deck(){
+ const questions=[],seen=new Set();
+ for(let round=0;round<5;round++){
+  for(const op of shuffle([0,1,2,3])){
+   let q;
+   do{q=makeQuestion(op,questions.length)}while(seen.has(q.equation));
+   questions.push(q);seen.add(q.equation);
+  }
+ }
+ return questions;
+}
+let anchor=0,serverTime=NaN,phase='intro',questions,index,score,stats,deadline;
+const now=()=>serverTime+performance.now()-anchor;
+const available=t=>t>=openAt&&t<closeAt;
+function gate(){
+ const t=now();
+ if(available(t)){
+  el('status').textContent='';
+  el('start').hidden=false;
+  return true;
+ }
+ el('start').hidden=true;
+ if(t>=closeAt){
+  if(phase==='playing'||phase==='feedback')finish();
+  el('again').hidden=true;
+  el('status').textContent='زمان بازی به پایان رسید.';
+ }else if(Number.isFinite(t))el('status').textContent='🔒 بازی ساعت ۱۲ ظهر یکشنبه باز می‌شود.';
+ return false;
+}
+async function sync(){
+ try{
+  const response=await fetch('./clock.json?t='+Math.random(),{cache:'no-store',signal:AbortSignal.timeout(8000)});
+  const time=Date.parse(response.headers.get('Date'))+Number(response.headers.get('Age')||0)*1000;
+  if(!response.ok||!Number.isFinite(time))throw Error();
+  serverTime=time;anchor=performance.now();gate();
+ }catch{
+  if(!Number.isFinite(serverTime))el('status').textContent='اتصال را بررسی کن. زمان دوباره بررسی می‌شود.';
+ }
+}
+function begin(){
+ if(!gate())return;
+ questions=deck();index=score=0;stats=[0,0,0,0];
+ el('intro').hidden=el('result').hidden=true;
+ el('game').hidden=false;
+ show();
+}
+function hud(){
+ el('count').textContent='سؤال '+fa(index+1)+' از ۲۰';
+ el('points').textContent='🎯 '+fa(score)+'  ⭐ '+fa(Math.floor(score/5));
+ el('bar').value=index+Number(phase==='feedback');
+}
+function show(){
+ phase='playing';
+ const q=questions[index];
+ el('feedback').hidden=true;el('field').hidden=false;
+ el('question').classList.toggle('story',index>=15);
+ el('question').textContent=q.text;
+ el('field').replaceChildren();
+ for(const value of q.choices){
+  const button=document.createElement('button');
+  button.className='target';button.textContent=value;
+  if(String(value).length>5)button.style.fontSize='clamp(14px,4vw,19px)';
+  button.onclick=()=>answer(value,button);
+  el('field').append(button);
+ }
+ deadline=now()+(index>=15?105:index>=8?80:60)*1000;
+ hud();tick();
+}
+function answer(value,button){
+ if(phase!=='playing'||!gate())return;
+ phase='feedback';
+ const q=questions[index];
+ if(now()>=deadline)value=null;
+ const correct=value===q.answer;
+ if(correct){score++;stats[q.op]++}
+ hud();
+ el('timer').textContent='';
+ el('message').textContent=correct?'آفرین! یک امتیاز گرفتی':value===null?'وقت تمام شد':'بیا جواب را بررسی کنیم';
+ el('solution').textContent=q.equation+' = '+q.answer;
+ el('hint').textContent=correct?'':hints[q.op];
+ el('next').textContent=index===19?'دیدن کارنامه':'سؤال بعدی';
+ const reveal=()=>{
+  if(phase!=='feedback')return;
+  el('field').hidden=true;el('feedback').hidden=false;
+  el('next').focus({preventScroll:true});
+ };
+ if(!button||!button.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return reveal();
+ const rect=button.getBoundingClientRect();
+ const ball=document.createElement('span');
+ ball.textContent='🏐';
+ ball.style.cssText='position:fixed;pointer-events:none;font-size:30px;left:calc(50% - 15px);bottom:8px;line-height:1';
+ document.body.append(ball);
+ const x=rect.left+rect.width/2-innerWidth/2,y=rect.top+rect.height/2-innerHeight+23;
+ ball.animate([{transform:'translate(0,0)'},{transform:'translate('+x+'px,'+y+'px) rotate(300deg)'}],300);
+ setTimeout(()=>{
+  ball.remove();button.classList.add(correct?'hit':'miss');
+  setTimeout(reveal,320);
+ },300);
+}
+function finish(){
+ phase='result';el('game').hidden=true;el('result').hidden=false;
+ el('sum').textContent=fa(score)+' پاسخ درست از '+fa(el('bar').value)+' سؤال  ·  ⭐ '+fa(Math.floor(score/5));
+ el('stats').replaceChildren();
+ names.forEach((name,i)=>{
+  const div=document.createElement('div');
+  const count=questions.slice(0,el('bar').value).filter(q=>q.op===i).length;
+  div.textContent=name+'  '+fa(stats[i])+' از '+fa(count);
+  el('stats').append(div);
+ });
+}
+function tick(){
+ if(!gate()||phase!=='playing')return;
+ const left=Math.ceil((deadline-now())/1000);
+ el('timer').textContent='⏱ '+fa(Math.max(0,left));
+ if(left<=0)answer(null);
+}
+el('next').onclick=()=>{
+ if(!gate()||phase!=='feedback')return;
+ if(++index===20)finish();else show();
+};
+el('start').onclick=el('again').onclick=begin;
+setInterval(tick,250);setInterval(sync,20000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();sync()}});
+sync();
+</script></html>
