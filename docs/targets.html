@@ -21,19 +21,29 @@ h1{font-size:clamp(20px,5vw,30px);margin:10px 0}h2{font-size:21px;margin:6px}p{m
 progress{width:96%;accent-color:#008775;height:12px}#solution{font:bold 22px/1.7 Arial;direction:ltr}
 #stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}#stats div{padding:10px;background:#daf4ed;border-radius:13px}
 @media(prefers-reduced-motion:reduce){.target{animation:none}}
+#field{border-radius:20px 20px 0 0;border-bottom:0;padding:8px 3% 13px;gap:12px;background:linear-gradient(#137e97,#073e58)}
+#field .target{width:min(27vw,112px,16svh);min-width:90px;font-size:clamp(16px,4vw,21px)}
+.target[aria-pressed=true]{outline:4px dashed #ffdc61;outline-offset:3px;animation-play-state:paused}
+#archery{background:#073e58;color:white;border:5px solid #fff9db;border-top:none;border-radius:0 0 20px 20px;padding:0 10px 12px}
+#bow{width:100%;height:80px;display:block}
+#meter{background:linear-gradient(to right,#e7af4f 35%,#56d6aa 35%);height:10px;border-radius:8px;position:relative;margin:4px auto 12px;width:85%;direction:ltr}
+#needle{position:absolute;width:6px;height:20px;top:-5px;background:white;border-radius:6px;box-shadow:0 0 0 2px #183544}
+#draw{touch-action:none;user-select:none;-webkit-user-select:none;background:#ffd465;min-width:74%;min-height:46px;color:#103648}
+#draw:disabled{background:#d2e4e8}#draw:focus-visible{outline:3px solid white}
+#field .target.hit{outline:5px solid gold}
 </style>
 <main><nav><a href="./index.html">‹ انتخاب غرفه</a><strong>شهربازی ساحلی 🎡</strong></nav>
 <h1>نشانه‌گیری اعشاری</h1>
 <section class="panel" id="intro"><div class="scene"><div class="target">4.5</div></div>
 <h2>مرور فصل سوم ریاضی ششم</h2><p>جمع، تفریق، ضرب و تقسیم اعشاری</p>
-<p>جواب را حساب کن و برای پرتاب توپ، هدف درست را لمس کن. مثلاً برای <bdi dir="ltr">3.7 + 0.8</bdi> هدف <bdi>4.5</bdi> را بزن.</p>
+<p>اول هدف جواب را لمس کن. بعد دکمهٔ کشش را نگه دار و در محدودهٔ سبز رها کن. اگر تیر کوتاه رفت، دوباره تلاش کن. مثلاً برای <bdi dir="ltr">3.7 + 0.8</bdi> هدف <bdi>4.5</bdi> را بزن.</p>
 <p>بعد از ۲۰ سؤال، با حل مسئله رکوردت را بالا ببر. هر ۵ جواب درست یک ستاره می‌گیری.</p>
 <strong>یکشنبه ۲۲ آذر ۱۴۰۵ · ساعت ۱۲ تا ۲۲ به وقت تهران</strong>
 <div id="status" role="status">در حال بررسی زمان…</div>
 <button id="start" class="primary" hidden>شروع بازی</button></section>
 <section id="game" hidden><div class="hud"><span id="count"></span><span id="points"></span><span id="timer"></span></div>
 <progress max="20" value="0" id="bar"></progress><div class="panel"><div id="question" aria-live="polite"></div></div>
-<div id="field"></div>
+<div id="field"></div><div id="archery"><canvas id="bow" width="700" height="160" aria-label="کمان بازی"></canvas><div id="meter"><i id="needle"></i></div><button id="draw" disabled>اول هدف را انتخاب کن</button></div>
 <div id="feedback" class="panel" hidden aria-live="polite"><h2 id="message"></h2><div id="solution"></div><div id="hint"></div><button id="next" class="primary">سؤال بعدی</button><button id="report" hidden>کارنامه</button></div></section>
 <section id="result" class="panel" hidden><h2>کارنامهٔ نشانه‌گیری</h2><h2 id="sum"></h2><div id="stats"></div><p>برای ثبت رکورد کلاس از این کارنامه عکس بگیر.</p><button id="resume" class="primary">ادامه برای رکورد بالاتر</button><br><button id="again">شروع از صفر</button></section>
 </main><script>
@@ -134,8 +144,110 @@ function hud(){
  el('bar').max=questions.length;
  el('bar').value=index+Number(phase==='feedback');
 }
+let selected=null, audio, drawing=false, started, frame, power=0, busy=false;
+const drawButton=el('draw');
+function tone(from,to,duration,volume=.025){
+ if(!audio||audio.state!=='running')return;
+ const osc=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime;
+ osc.type='triangle';
+ osc.frequency.setValueAtTime(from,t);
+ osc.frequency.exponentialRampToValueAtTime(to,t+duration);
+ gain.gain.setValueAtTime(.0001,t);
+ gain.gain.linearRampToValueAtTime(volume,t+.012);
+ gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+ osc.connect(gain).connect(audio.destination);
+ osc.start(t);osc.stop(t+duration);
+}
+function paint(p){
+ const c=el('bow').getContext('2d');
+ c.clearRect(0,0,700,160);
+ c.save();c.translate(350,0);
+ const end=230-28*p, y=75+20*p;
+ function stroke(color,width){c.strokeStyle=color;c.lineWidth=width;c.stroke()}
+ c.lineCap='round';
+ c.beginPath();c.moveTo(-end,y);c.lineTo(0,90+58*p);c.lineTo(end,y);stroke('#fff2cd',3);
+ const wood=c.createLinearGradient(0,32,0,100);
+ wood.addColorStop(0,'#ffda8b');wood.addColorStop(.45,'#c07736');wood.addColorStop(1,'#6f361b');
+ for(const side of [-1,1]){
+  c.save();c.scale(side,1);c.beginPath();c.moveTo(0,43);
+  c.bezierCurveTo(95,45,125,6,end,y);stroke('#412317',17);stroke(wood,12);
+  c.beginPath();c.moveTo(end-6,y-6);c.lineTo(end,y);stroke('#ffd470',13);c.restore();
+ }
+ c.fillStyle='#5b3026';c.fillRect(-32,31,64,24);
+ for(let x=-28;x<32;x+=9){c.fillStyle='#de9549';c.fillRect(x,32,3,22)}
+ c.beginPath();c.moveTo(0,90+58*p);c.lineTo(0,14+24*p);stroke('#ffda92',6);
+ c.fillStyle='#e4f6ff';c.beginPath();c.moveTo(0,1+24*p);c.lineTo(12,26+24*p);c.lineTo(-12,26+24*p);c.fill();
+ c.restore();el('needle').style.left=(p*99)+'%';
+}
+function cancelDraw(){
+ drawing=false;cancelAnimationFrame(frame);
+ if(selected)drawButton.textContent='برای کشش نگه دار';
+ paint(0);
+}
+function resetBow(){
+ selected=null;busy=false;power=0;cancelDraw();
+ el('archery').hidden=false;
+ drawButton.disabled=true;drawButton.textContent='اول هدف را انتخاب کن';
+}
+function aim(button,value){
+ if(phase!=='playing'||drawing||busy||!gate())return;
+ try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}
+ selected?.button.setAttribute('aria-pressed','false');
+ selected={button,value};button.setAttribute('aria-pressed','true');
+ drawButton.disabled=false;drawButton.textContent='برای کشش نگه دار';
+ tone(440,580,.09);
+}
+function charge(){
+ if(!drawing)return;
+ power=Math.min(1,(performance.now()-started)/1350);
+ paint(power);drawButton.textContent=power>=.35?'رها کن!':'کمی بیشتر نگه دار…';
+ frame=requestAnimationFrame(charge);
+}
+function startDraw(){
+ if(!selected||drawing||busy||phase!=='playing'||!gate())return;
+ drawing=true;started=performance.now();tone(125,310,.5,.018);charge();
+}
+function release(){
+ if(!drawing)return;
+ power=Math.min(1,(performance.now()-started)/1350);
+ cancelDraw();
+ if(!gate()||phase!=='playing')return;
+ if(now()>=deadline)return answer(null);
+ tone(520,95,.15,.04);
+ if(power>=.35)return answer(selected.value,selected.button);
+ busy=true;drawButton.textContent='کوتاه رفت! دوباره نگه دار';
+ fly(selected.button,power,false,()=>{busy=false});
+}
+function fly(button,strength,hit,done){
+ if(!button.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return done();
+ const origin=el('bow').getBoundingClientRect(),dest=button.getBoundingClientRect();
+ const x=origin.left+origin.width/2,y=origin.top+30;
+ const dx=dest.left+dest.width/2-x,dy=dest.top+dest.height/2-y;
+ const arrow=document.createElement('div');
+ arrow.style.cssText='position:fixed;z-index:10;pointer-events:none;width:6px;height:56px;background:linear-gradient(#fff,#ffc659 25%,#a86427 80%,#fa6046 80%);clip-path:polygon(50% 0,100% 20%,65% 20%,65% 78%,100% 100%,0 100%,35% 78%,35% 20%,0 20%);width:18px;transform-origin:top center;left:'+(x-9)+'px;top:'+y+'px';
+ document.body.append(arrow);
+ const distance=hit?1:.22+strength;
+ const angle=Math.atan2(dx,-dy);
+ const motion=arrow.animate([0,.5,1].map(t=>({
+  transform:'translate('+dx*t*distance+'px,'+(dy*t*distance-65*t*(1-t))+ 'px) rotate('+angle+'rad) scale('+(1-.42*t)+')'
+ })),{duration:520-260*strength,fill:'forwards'});
+ motion.onfinish=()=>{arrow.remove();tone(170,65,.1,.04);done()};
+}
+drawButton.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0)return;
+ drawButton.setPointerCapture(e.pointerId);startDraw();
+};
+drawButton.onpointerup=e=>{if(e.isPrimary)release()};
+drawButton.onpointercancel=cancelDraw;
+drawButton.oncontextmenu=e=>e.preventDefault();
+drawButton.onkeydown=e=>{
+ if(['Space','Enter'].includes(e.code)){e.preventDefault();if(!e.repeat)startDraw()}
+};
+drawButton.onkeyup=e=>{if(['Space','Enter'].includes(e.code))release()};
+window.addEventListener('blur',cancelDraw);
 function show(){
  phase='playing';
+ resetBow();
  const q=questions[index];
  el('feedback').hidden=true;el('field').hidden=false;
  el('question').classList.toggle('story',index>=15);
@@ -145,7 +257,7 @@ function show(){
   const button=document.createElement('button');
   button.className='target';button.textContent=value;
   if(String(value).length>5)button.style.fontSize='clamp(14px,4vw,19px)';
-  button.onclick=()=>answer(value,button);
+  button.onclick=()=>aim(button,value);
   el('field').append(button);
  }
  deadline=now()+(index>=15?105:index>=8?80:60)*1000;
@@ -154,6 +266,8 @@ function show(){
 function answer(value,button){
  if(phase!=='playing'||!gate())return;
  phase='feedback';
+ cancelDraw();
+ el('draw').disabled=true;
  const q=questions[index];
  if(now()>=deadline)value=null;
  const correct=value===q.answer;
@@ -167,23 +281,18 @@ function answer(value,button){
  el('next').textContent=index===19?'دیدن کارنامه':'سؤال بعدی';
  const reveal=()=>{
   if(phase!=='feedback')return;
-  el('field').hidden=true;el('feedback').hidden=false;
+  el('field').hidden=el('archery').hidden=true;el('feedback').hidden=false;
   el('next').focus({preventScroll:true});
  };
- if(!button||!button.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return reveal();
- const rect=button.getBoundingClientRect();
- const ball=document.createElement('span');
- ball.textContent='🏐';
- ball.style.cssText='position:fixed;pointer-events:none;font-size:30px;left:calc(50% - 15px);bottom:8px;line-height:1';
- document.body.append(ball);
- const x=rect.left+rect.width/2-innerWidth/2,y=rect.top+rect.height/2-innerHeight+23;
- ball.animate([{transform:'translate(0,0)'},{transform:'translate('+x+'px,'+y+'px) rotate(300deg)'}],300);
- setTimeout(()=>{
-  ball.remove();button.classList.add(correct?'hit':'miss');
-  setTimeout(reveal,320);
- },300);
+ if(!button)return reveal();
+ fly(button,power,true,()=>{
+  button.classList.add(correct?'hit':'miss');
+  tone(correct?660:210,correct?880:160,.2,.042);
+  setTimeout(reveal,420);
+ });
 }
 function finish(){
+ cancelDraw();
  phase='result';el('game').hidden=true;el('result').hidden=false;
  el('sum').textContent=fa(score)+' پاسخ درست از '+fa(el('bar').value)+' سؤال  ·  ⭐ '+fa(Math.floor(score/5));
  el('stats').replaceChildren();
