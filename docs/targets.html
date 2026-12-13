@@ -27,15 +27,15 @@ progress{width:96%;accent-color:#008775;height:12px}#solution{font:bold 22px/1.7
 <section class="panel" id="intro"><div class="scene"><div class="target">4.5</div></div>
 <h2>مرور فصل سوم ریاضی ششم</h2><p>جمع، تفریق، ضرب و تقسیم اعشاری</p>
 <p>جواب را حساب کن و برای پرتاب توپ، هدف درست را لمس کن. مثلاً برای <bdi dir="ltr">3.7 + 0.8</bdi> هدف <bdi>4.5</bdi> را بزن.</p>
-<p>۲۰ سؤال داری. هر ۵ جواب درست یک ستاره می‌گیری.</p>
+<p>بعد از ۲۰ سؤال، با حل مسئله رکوردت را بالا ببر. هر ۵ جواب درست یک ستاره می‌گیری.</p>
 <strong>یکشنبه ۲۲ آذر ۱۴۰۵ · ساعت ۱۲ تا ۲۲ به وقت تهران</strong>
 <div id="status" role="status">در حال بررسی زمان…</div>
 <button id="start" class="primary" hidden>شروع بازی</button></section>
 <section id="game" hidden><div class="hud"><span id="count"></span><span id="points"></span><span id="timer"></span></div>
 <progress max="20" value="0" id="bar"></progress><div class="panel"><div id="question" aria-live="polite"></div></div>
 <div id="field"></div>
-<div id="feedback" class="panel" hidden aria-live="polite"><h2 id="message"></h2><div id="solution"></div><div id="hint"></div><button id="next" class="primary">سؤال بعدی</button></div></section>
-<section id="result" class="panel" hidden><h2>کارنامهٔ نشانه‌گیری</h2><h2 id="sum"></h2><div id="stats"></div><p>برای ثبت رکورد کلاس از این کارنامه عکس بگیر.</p><button id="again" class="primary">دوباره بازی کن</button></section>
+<div id="feedback" class="panel" hidden aria-live="polite"><h2 id="message"></h2><div id="solution"></div><div id="hint"></div><button id="next" class="primary">سؤال بعدی</button><button id="report" hidden>کارنامه</button></div></section>
+<section id="result" class="panel" hidden><h2>کارنامهٔ نشانه‌گیری</h2><h2 id="sum"></h2><div id="stats"></div><p>برای ثبت رکورد کلاس از این کارنامه عکس بگیر.</p><button id="resume" class="primary">ادامه برای رکورد بالاتر</button><br><button id="again">شروع از صفر</button></section>
 </main><script>
 const el=id=>document.getElementById(id);
 const fa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
@@ -65,6 +65,15 @@ function makeQuestion(op,index){
  'از '+a+' متر طناب، '+b+' متر بریدیم. چند متر باقی ماند؟',
  'کف غرفه مستطیلی به طول '+a+' و عرض '+b+' متر است. مساحت آن چند متر مربع است؟',
  'یک قایق با سرعت ثابت در '+b+' دقیقه، '+a+' کیلومتر طی کرد. در هر دقیقه چند کیلومتر رفت؟'];
+ if(index>=20){
+  const variants=[
+   ['قایق صبح '+a+' و عصر '+b+' کیلومتر رفت. مسافت کل چند کیلومتر شد؟','وزن دو بسته صدف '+a+' و '+b+' کیلوگرم است. روی هم چند کیلوگرم هستند؟'],
+   ['برای ساخت بادبادک از '+a+' متر نخ، '+b+' متر مصرف شد. چند متر نخ ماند؟','وزن سبد با میوه '+a+' و وزن سبد خالی '+b+' کیلوگرم است. وزن میوه چند کیلوگرم است؟'],
+   ['هر متر روبان '+a+' هزار تومان قیمت دارد. برای '+b+' متر چند هزار تومان می‌پردازی؟','هر دقیقه '+a+' لیتر آب وارد حوض می‌شود. در '+b+' دقیقه چند لیتر آب وارد می‌شود؟'],
+   ['برای '+b+' کیلوگرم خرما '+a+' هزار تومان پرداختیم. هر کیلو چند هزار تومان است؟','در '+b+' ساعت '+a+' لیتر آب مصرف شد. میانگین مصرف در هر ساعت چند لیتر بود؟']
+  ];
+  stories[op]=[stories[op],...variants[op]][pick(3)];
+ }
  const choices=new Set([answer]);
  for(const delta of shuffle([0.1,-0.1,1,-1,0.01,-0.01,0.5])){
   const value=tidy(answer+delta);
@@ -97,7 +106,7 @@ function gate(){
  el('start').hidden=true;
  if(t>=closeAt){
   if(phase==='playing'||phase==='feedback')finish();
-  el('again').hidden=true;
+  el('again').hidden=el('resume').hidden=true;
   el('status').textContent='زمان بازی به پایان رسید.';
  }else if(Number.isFinite(t))el('status').textContent='🔒 بازی ساعت ۱۲ ظهر یکشنبه باز می‌شود.';
  return false;
@@ -120,8 +129,9 @@ function begin(){
  show();
 }
 function hud(){
- el('count').textContent='سؤال '+fa(index+1)+' از ۲۰';
+ el('count').textContent='سؤال '+fa(index+1)+(index<20?' از ۲۰':'');
  el('points').textContent='🎯 '+fa(score)+'  ⭐ '+fa(Math.floor(score/5));
+ el('bar').max=questions.length;
  el('bar').value=index+Number(phase==='feedback');
 }
 function show(){
@@ -153,6 +163,7 @@ function answer(value,button){
  el('message').textContent=correct?'آفرین! یک امتیاز گرفتی':value===null?'وقت تمام شد':'بیا جواب را بررسی کنیم';
  el('solution').textContent=q.equation+' = '+q.answer;
  el('hint').textContent=correct?'':hints[q.op];
+ el('report').hidden=index<20;
  el('next').textContent=index===19?'دیدن کارنامه':'سؤال بعدی';
  const reveal=()=>{
   if(phase!=='feedback')return;
@@ -191,8 +202,23 @@ function tick(){
 }
 el('next').onclick=()=>{
  if(!gate()||phase!=='feedback')return;
- if(++index===20)finish();else show();
+ if(index===19)finish();else advance();
 };
+function advance(){
+ index++;
+ if(index===questions.length){
+  for(const op of shuffle([0,1,2,3])){
+   let q;
+   do{q=makeQuestion(op,questions.length)}while(questions.slice(-40).some(old=>old.equation===q.equation));
+   questions.push(q);
+  }
+ }
+ el('result').hidden=true;
+ el('game').hidden=false;
+ show();
+}
+el('resume').onclick=()=>{if(gate()&&phase==='result')advance()};
+el('report').onclick=()=>{if(gate()&&phase==='feedback')finish()};
 el('start').onclick=el('again').onclick=begin;
 setInterval(tick,250);setInterval(sync,20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();sync()}});
