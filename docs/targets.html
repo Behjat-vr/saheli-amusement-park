@@ -31,6 +31,28 @@ progress{width:96%;accent-color:#008775;height:12px}#solution{font:bold 22px/1.7
 #draw{touch-action:none;user-select:none;-webkit-user-select:none;background:#ffd465;min-width:74%;min-height:46px;color:#103648}
 #draw:disabled{background:#d2e4e8}#draw:focus-visible{outline:3px solid white}
 #field .target.hit{outline:5px solid gold}
+
+body{background:#1679a0 url('./pier.webp') center/cover fixed no-repeat}
+main{width:min(96%,1060px);min-height:100svh;display:flex;flex-direction:column;padding:1svh 0 2svh}
+nav strong,h1{color:white;text-shadow:0 2px 5px #032039,0 0 12px #032039}
+h1{margin:.55svh 0;font-size:clamp(20px,3.3svh,44px)}
+#intro,#result{margin:auto;width:min(100%,620px)}
+.scene{background:url('./pier.webp') center 48%/cover}
+.scene:before,.scene:after{display:none}
+#game{display:flex;flex-direction:column;flex:1}
+#field{flex:1;grid-template-columns:repeat(2,minmax(0,1fr));align-content:space-evenly;gap:14px 0;background:#00355036;border:0;margin:8px 0 0;box-shadow:inset 0 0 35px #022d4430;padding:12px 0 18px}
+#field .target{width:min(38vw,23svh,340px);min-width:0;font-size:clamp(18px,min(6vw,4svh),60px);box-shadow:inset 2px 4px 8px #fff9,inset -4px -6px 9px #34170355,0 6px #754525,0 11px 14px #001c3380}
+#field .target.long{font-size:clamp(14px,min(4.6vw,2.9svh),40px)}
+#archery{background:linear-gradient(#25150d55,#1c0e06a6),url('./pier.webp') center bottom/100% auto;border:0;padding:0 10px 1.5svh;box-shadow:0 5px 12px #0003}
+#bow{height:clamp(62px,10svh,160px)}
+#draw,.hud,nav{font-size:clamp(15px,2.25svh,32px)}
+#draw{min-height:clamp(46px,6svh,95px)}
+#question{font-size:clamp(26px,5svh,68px)}
+.story#question{font-size:clamp(16px,2.45svh,32px);line-height:1.55}
+#game .panel{padding:1.25svh 12px}
+#feedback{margin:auto 0;font-size:clamp(16px,2.3svh,30px)}
+#solution,#feedback h2{font-size:clamp(21px,3.2svh,46px)}
+@media(max-height:720px){nav,h1{font-size:16px}nav a{padding:3px 10px}#field .target{width:min(32vw,19svh)}#meter{margin-bottom:8px}}
 </style>
 <main><nav><a href="./index.html">‹ انتخاب غرفه</a><strong>شهربازی ساحلی 🎡</strong></nav>
 <h1>نشانه‌گیری اعشاری</h1>
@@ -256,7 +278,7 @@ function show(){
  for(const value of q.choices){
   const button=document.createElement('button');
   button.className='target';button.textContent=value;
-  if(String(value).length>5)button.style.fontSize='clamp(14px,4vw,19px)';
+  if(String(value).length>5)button.classList.add('long');
   button.onclick=()=>aim(button,value);
   el('field').append(button);
  }
