@@ -30,13 +30,13 @@ small{display:block;font-size:13px;color:#49646a}#play{padding:10px}
 </style>
 <main><nav><a href="./index.html">‹ شهربازی ساحلی</a><strong>فصل دوم جزیره</strong></nav>
 <section id="intro"><div class="hero">🗺️</div><h1>جزیرهٔ تقارن</h1><p>قرینهٔ قایق را پیدا کن و روی آن نقطه بزن. هر پاسخ درست یک سکه دارد و با سه اشتباه بازی تمام می‌شود.</p>
-<form id="signup"><input id="player" aria-label="نام بازیکن" placeholder="نام یا لقب بازیکن" required maxlength="20" autocomplete="off"><small>این نام در جدول عمومی نمایش داده می‌شود.</small><button class="primary">شروع گنج‌یابی</button></form>
+<form id="signup"><input id="player" aria-label="نام بازیکن" placeholder="نام یا لقب بازیکن" required maxlength="20" autocomplete="off"><small>یک لقب وارد کن. این لقب در جدول عمومی دیده می‌شود.</small><button class="primary">شروع گنج‌یابی</button></form>
 <button id="scores">🏆 جدول رکوردها</button><small id="warning"></small></section>
 <section id="play" hidden><div class="row"><span id="turn"></span><span id="coins"></span><span id="hearts"></span></div>
 <h2 id="prompt"></h2><div id="map"><div id="grid"></div></div>
 <div id="note" aria-live="polite"></div><small id="tip"></small>
 <button class="primary" hidden id="next">نقشهٔ بعدی</button><button id="stop">پایان و ثبت رکورد</button></section>
-<section id="board" hidden><h2>🏆 گنج‌یاب‌های جزیره</h2><p id="total"></p><small id="status" role="status"></small><div id="rescue" hidden><p id="receipt"></p><button id="copy">انتقال رکورد</button><small id="guide">لینک خصوصی را فقط در مرورگر دیگری روی دستگاه خودت باز کن.</small><textarea dir="ltr" readonly hidden id="backup" style="width:100%"></textarea></div><small id="fresh"></small><ol id="list"></ol><button id="refresh">تازه‌سازی جدول</button><a href="https://saheli-decimal-carnival.finitering8.chatgpt.site/symmetry-scores" target="_blank" rel="noopener" style="font-size:14px">جدول مستقیم سرور</a><button id="again" class="primary">بازگشت به ورودی</button></section></main>
+<section id="board" hidden><h2>🏆 گنج‌یاب‌های جزیره</h2><p id="total"></p><small id="status" role="status"></small><div id="rescue" hidden><p id="receipt"></p><button id="sendClass" class="primary">کپی کد نتیجه برای معلم</button><small id="classNote">فقط کد نتیجه را برای معلم بفرست.</small><textarea hidden readonly dir="ltr" style="width:100%" id="codeBox"></textarea><button id="copy">انتقال خصوصی به مرورگر دیگر</button><small id="guide">لینک خصوصی را فقط در مرورگر دیگری روی دستگاه خودت باز کن.</small><textarea dir="ltr" readonly hidden id="backup" style="width:100%"></textarea></div><small id="fresh"></small><ol id="list"></ol><button id="refresh">تازه‌سازی جدول</button><a href="https://saheli-decimal-carnival.finitering8.chatgpt.site/symmetry-scores" target="_blank" rel="noopener" style="font-size:14px">جدول مستقیم سرور</a><button id="again" class="primary">بازگشت به ورودی</button></section><details id="classroom" style="background:#fff9e8;padding:14px;border-radius:16px;margin-top:12px"><summary>🏆 جدول کلاسی گیت‌هاب</summary><p id="subtitle">این جدول با لینک معلم به‌روز می‌شود.</p><ol id="standings" style="padding:0"></ol><details id="teacher"><summary>مدیریت جدول روی این مرورگر</summary><p>کدهای بچه‌ها را هر کدام در یک خط بچسبان. بعد از هر تغییر، لینک جدید را برای کلاس بفرست. فقط لقب و امتیاز در لینک هستند.</p><textarea id="entries" dir="ltr" style="width:100%" placeholder="S2.…"></textarea><button id="collect">بررسی و افزودن</button><small id="report"></small><button id="shareTable">کپی لینک جدول کلاس</button></details><textarea hidden readonly dir="ltr" style="width:100%" id="shareText"></textarea></details></main>
 <script>
 function scoreTarget(seed,turn){
  let n=(seed+Math.imul(turn+1,2654435761))>>>0;
@@ -77,6 +77,7 @@ try{
  pending=JSON.parse(localStorage.getItem('island-pending')||'null');
 }catch{key=null;el('warning').textContent='برای ثبت رکورد، ذخیره‌سازی مرورگر را فعال کن.'}
 function screen(id){
+ el('classroom').hidden=id==='play';
  for(const part of ['intro','play','board'])el(part).hidden=part!==id;
  window.scrollTo(0,0);
 }
@@ -162,6 +163,7 @@ function renderScores(results){
 function receipt(){
  el('rescue').hidden=!pending;
  el('backup').hidden=true;
+ el('codeBox').hidden=true;
  if(pending)el('receipt').textContent=pending.name+' · '+fa(pending.score)+' سکه در انتظار ثبت';
 }
 function readBackup(hash){
@@ -267,4 +269,67 @@ el('stop').onclick=finish;
 el('refresh').onclick=()=>board();
 el('scores').onclick=()=>{el('total').textContent='';board()};
 el('again').onclick=()=>{if(pending?.originKey){if(!confirm('ارسال در این مرورگر لغو شود؟ نسخهٔ اصلی روی مرورگر قبلی می‌ماند.'))return;pending=null;localStorage.removeItem('island-pending')}requestId++;loading=false;screen('intro')};
+
+const pack=obj=>btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+const unpack=str=>JSON.parse(decodeURIComponent(escape(atob(str))));
+async function copyText(value,box,notice){
+ box.value=value;box.hidden=true;
+ try{await navigator.clipboard.writeText(value);notice.textContent='کپی شد.'}
+ catch{box.hidden=false;box.select();notice.textContent='متن انتخاب‌شده را کپی کن.'}
+}
+el('sendClass').onclick=async()=>{
+ const p=pending;
+ if(!p||!(p.originKey||key))return;
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('class-v2:'+(p.originKey||key)));
+ const id=Array.from(new Uint8Array(bytes).slice(0,12),b=>b.toString(16).padStart(2,'0')).join('');
+ const code='S2.'+pack([id,p.name,p.seed,p.moves.map(x=>String.fromCharCode(65+x)).join('')]);
+ await copyText(code,el('codeBox'),el('classNote'));
+};
+let roster=[];
+const safeLabel=n=>typeof n==='string'&&n.trim()&&n.length<=20&&!/[<>\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(n);
+function drawClass(){
+ el('standings').replaceChildren();
+ roster.sort((a,b)=>b.score-a.score).forEach(({name,score},i)=>{
+ const li=document.createElement('li');
+ li.textContent=(['🥇','🥈','🥉'][i]||fa(i+1))+' '+name+' · '+fa(score)+' سکه';
+ el('standings').append(li)
+ })
+}
+if(location.hash.startsWith('#class=')){
+ el('teacher').hidden=true;el('classroom').open=true;
+ try{
+ const [date,rows]=unpack(location.hash.slice(7));
+ if(!Number.isSafeInteger(date)||!Array.isArray(rows)||rows.length>500)throw Error();
+ roster=rows.map(([name,score])=>{
+ if(!safeLabel(name)||!Number.isInteger(score)||score<0||score>49000)throw Error();
+ return {name,score}
+ });
+ el('subtitle').textContent='جدول اشتراکی · '+new Date(date).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'})+' · برای رتبه‌های جدید لینک تازهٔ معلم را باز کن.';
+ drawClass();el('classroom').scrollIntoView()
+ }catch{el('subtitle').textContent='لینک جدول ناقص است.'}
+}else{
+ try{roster=JSON.parse(localStorage.getItem('island-class-v2')||'[]');drawClass()}catch{roster=[]}
+}
+el('collect').onclick=()=>{
+ let good=0,bad=0;
+ for(const code of el('entries').value.trim().split(/\s+/)){
+ try{
+ if(!code.startsWith('S2.')||code.length>70000)throw Error();
+ const [id,name,seed,path]=unpack(code.slice(3));
+ if(!/^[a-f0-9]{24}$/.test(id)||!safeLabel(name)||seed!==(seed>>>0)||typeof path!=='string')throw Error();
+ const moves=Array.from(path,c=>c.charCodeAt(0)-65);
+ const {score}=readBackup('#rescue='+encodeURIComponent(JSON.stringify({name,seed,moves,originKey:'0'.repeat(64)})));
+ const old=roster.find(r=>r.id===id);
+ if(!old)roster.push({id,name,score});else if(score>old.score)Object.assign(old,{name,score});
+ good++
+ }catch{bad++}
+ }
+ drawClass();if(!bad)el('entries').value='';
+ el('report').textContent=fa(good)+' کد معتبر، '+fa(bad)+' نامعتبر';
+ try{localStorage.setItem('island-class-v2',JSON.stringify(roster))}catch{el('report').textContent+=' · پیش از بستن صفحه لینک را کپی کن.'}
+};
+el('shareTable').onclick=()=>{
+ if(!roster.length){el('report').textContent='ابتدا کد نتیجه را اضافه کن.';return}
+ copyText(location.href.split('#')[0]+'#class='+pack([Date.now(),roster.map(r=>[r.name,r.score])]),el('shareText'),el('report'))
+};
 </script></html>
