@@ -1,4 +1,4 @@
-<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>گنج مختصات | شهربازی ساحلی</title>
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>جزیرهٔ تقارن | شهربازی ساحلی</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#113e49;font:16px/1.75 Tahoma,Arial,sans-serif;background:#07556a linear-gradient(#00365555,#00365185),url(pier.webp);background:linear-gradient(#00365540,#00365182),url(pier.webp) center/cover fixed #07556a}
 main{width:min(94%,530px);margin:auto;padding:14px 0 26px}
@@ -15,7 +15,7 @@ small{display:block;font-size:13px;color:#49646a}#play{padding:10px}
 .row{font-weight:bold;background:#084f5d;color:white;border-radius:16px;padding:8px 12px}
 #hearts{color:#ff9790;letter-spacing:2px}
 #map{position:relative;width:min(100%,54svh);margin:10px auto;aspect-ratio:1;border-radius:18px;background:radial-gradient(ellipse at 90% 15%,#fce5a982 0 8%,transparent 9%),radial-gradient(ellipse at 5% 90%,#ffda9177 0 13%,transparent 14%),linear-gradient(130deg,#b2f3df,#56cbd0);direction:ltr;isolation:isolate;overflow:hidden}
-#grid{position:absolute;inset:10% 10% 12% 12%;background:linear-gradient(90deg,#17657565 1px,transparent 1px),linear-gradient(#17657565 1px,transparent 1px);background-size:16.666667% 16.666667%;border:1px solid #17657588;box-shadow:-2px 2px #115866}
+#grid{position:absolute;inset:11%;background:linear-gradient(90deg,#17657565 1px,transparent 1px),linear-gradient(#17657565 1px,transparent 1px);background-size:16.666667% 16.666667%;border:1px solid #17657588;border-color:#17657565}
 #grid>*{position:absolute;transform:translate(-50%,50%);pointer-events:none}
 #grid button{width:16.5%;height:16.5%;background:transparent;padding:0;pointer-events:auto;z-index:5}
 #grid button:after{content:'';display:block;margin:auto;width:8px;height:8px;background:#156276;border-radius:50%}
@@ -29,7 +29,7 @@ small{display:block;font-size:13px;color:#49646a}#play{padding:10px}
 @media(max-height:700px){main{padding-top:5px}nav{margin-bottom:5px}#prompt{font-size:16px}#map{margin:6px auto}button,a{padding:7px 12px}}
 </style>
 <main><nav><a href="./index.html">‹ شهربازی ساحلی</a><strong>فصل دوم جزیره</strong></nav>
-<section id="intro"><div class="hero">🗺️</div><h1>گنج مختصات</h1><p>نقطهٔ گنج را پیدا کن و با هر جواب درست یک سکه بگیر. سه جان داری!</p>
+<section id="intro"><div class="hero">🗺️</div><h1>جزیرهٔ تقارن</h1><p>قرینهٔ قایق را پیدا کن و روی آن نقطه بزن. هر پاسخ درست یک سکه دارد و با سه اشتباه بازی تمام می‌شود.</p>
 <form id="signup"><input id="player" aria-label="نام بازیکن" placeholder="نام یا لقب بازیکن" required maxlength="20" autocomplete="off"><small>این نام در جدول عمومی نمایش داده می‌شود.</small><button class="primary">شروع گنج‌یابی</button></form>
 <button id="scores">🏆 جدول رکوردها</button><small id="warning"></small></section>
 <section id="play" hidden><div class="row"><span id="turn"></span><span id="coins"></span><span id="hearts"></span></div>
@@ -38,7 +38,7 @@ small{display:block;font-size:13px;color:#49646a}#play{padding:10px}
 <button class="primary" hidden id="next">نقشهٔ بعدی</button><button id="stop">پایان و ثبت رکورد</button></section>
 <section id="board" hidden><h2>🏆 گنج‌یاب‌های جزیره</h2><p id="total"></p><small id="status" role="status"></small><ol id="list"></ol><button id="refresh">تازه‌سازی جدول</button><button id="again" class="primary">بازگشت به ورودی</button></section></main>
 <script>
-function puzzle(seed,turn){
+function scoreTarget(seed,turn){
  let n=(seed+Math.imul(turn+1,2654435761))>>>0;
  function rand(k){
   n=(Math.imul(n,1664525)+1013904223)>>>0;
@@ -51,11 +51,21 @@ function puzzle(seed,turn){
   x=rand(7);y=rand(7);
   [u,v]=[[x,y],[2*center-x,y],[x,2*center-y],[6-x,6-y],[y,6-x],[6-y,x]][type];
  }while(u<0||u>6||v<0||v>6||(type!==0&&x===u&&y===v));
- return {type,x,y,u,v,center};
+ return {u,v};
+}
+// Preserve the destination expected by the existing score verifier.
+function puzzle(seed,turn){
+ const {u,v}=scoreTarget(seed,turn);
+ const type=[1,2,3,3][turn%4];
+ const cx=u===3?2:3;
+ const cy=v===3?2:3;
+ if(type===1)return {type,u,v,x:2*cx-u,y:v,center:cx};
+ if(type===2)return {type,u,v,x:u,y:2*cy-v,center:cy};
+ const center=u===3&&v===3?2:3;
+ return {type,u,v,x:2*center-u,y:2*center-v,center};
 }
 const el=id=>document.getElementById(id);
 const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
-const pair=(x,y)=>'\u2066('+fa(x)+', '+fa(y)+')\u2069';
 let key,seed,moves,lives,score,q,locked,name,requestId=0,pending;
 try{
  key=localStorage.getItem('island-key');
@@ -84,40 +94,39 @@ function show(){
  el('coins').textContent=fa(score)+' 🪙';
  el('grid').replaceChildren();el('next').hidden=true;el('stop').hidden=!moves.length;
  el('note').textContent='';
- el('prompt').textContent=['گنج در '+pair(u,v)+' است. نقطه‌اش را لمس کن.','قرینهٔ قایق را آن طرف خط عمودی پیدا کن.','قرینهٔ قایق را آن طرف خط افقی پیدا کن.','قرینهٔ قایق نسبت به مرکز طلایی کجاست؟','قایق را دور مرکز طلایی ۹۰ درجه ساعت‌گرد بچرخان.','قایق را دور مرکز طلایی ۹۰ درجه پادساعت‌گرد بچرخان.'][type];
- el('tip').textContent=['از صفر، اول به راست برو و بعد به بالا.','همان ارتفاع، همان فاصله از خط، در سمت دیگر.','همان ستون، همان فاصله از خط، در سمت دیگر.','نیم‌دور بچرخ. مرکز باید وسط دو نقطه باشد.','یک‌ربع دور، در جهت حرکت عقربه‌ها.','یک‌ربع دور، خلاف حرکت عقربه‌ها.'][type];
+ el('prompt').textContent=type===3?'تقارن مرکزی · قرینهٔ قایق نسبت به ستاره کجاست؟':'تقارن خطی · قرینهٔ قایق نسبت به خط قرمز کجاست؟';
+ el('tip').textContent=type===3?'ستاره باید درست وسط قایق و گنج باشد.':type===1?'در همان ردیف، به همان فاصله از خط، سمت دیگر را پیدا کن.':'در همان ستون، به همان فاصله از خط، سمت دیگر را پیدا کن.';
  for(let i=0;i<=6;i++){
-  place('b',i,-.44,fa(i));place('b',-.45,i,fa(i));
   for(let j=0;j<=6;j++){
    const btn=place('button',i,j,'');
-   btn.setAttribute('aria-label',pair(i,j));btn.onclick=()=>choose(i,j);
+   btn.setAttribute('aria-label','ردیف '+fa(7-j)+' از بالا، خانهٔ '+fa(i+1)+' از چپ');btn.onclick=()=>choose(i,j);
   }
  }
  if(type===1)place('span',center,3,'','axis').style.height='108%';
  if(type===2)place('span',3,center,'','axis').style.width='108%';
- if(type>=3)place('span',3,3,'🌟','mark');
- if(type)place('span',x,y,'⛵','mark');
+ if(type===3)place('span',center,center,'🌟','mark');
+ place('span',x,y,'⛵','mark');
 }
 function choose(i,j){
  if(locked)return;locked=true;
- const {u,v,x,y,type}=q;
+ const {u,v,x,y,type,center}=q;
  moves.push(i+7*j);
  const right=i===u&&j===v;
  if(right)score++;else{lives--;place('span',i,j,'❌','mark')}
  el('hearts').textContent='♥'.repeat(lives)||'۰';
  el('coins').textContent=fa(score)+' 🪙';
- el('note').textContent=(right?'آفرین! یک سکه گرفتی.':'گنج اینجا بود: ')+pair(u,v);
+ el('note').textContent=right?'آفرین! یک سکه گرفتی.':'کیسهٔ سکه جای درست را نشان می‌دهد.';
  const treasure=place('span',u,v,'💰','mark');
- if(type&&treasure.animate){
+ if(treasure.animate){
   const step=el('grid').clientWidth/6;
   const points=[];
   for(let k=0;k<=24;k++){
    const t=k/24;
    let a=x+(u-x)*t,b=y+(v-y)*t;
-   if(type>=3){
-    const angle=t*Math.PI*(type===3?1:type===4?-.5:.5);
-    a=3+(x-3)*Math.cos(angle)-(y-3)*Math.sin(angle);
-    b=3+(x-3)*Math.sin(angle)+(y-3)*Math.cos(angle);
+   if(type===3){
+    const angle=t*Math.PI;
+    a=center+(x-center)*Math.cos(angle)-(y-center)*Math.sin(angle);
+    b=center+(x-center)*Math.sin(angle)+(y-center)*Math.cos(angle);
    }
    points.push({transform:'translate(-50%,50%) translate('+(a-u)*step+'px,'+(v-b)*step+'px)'});
   }
