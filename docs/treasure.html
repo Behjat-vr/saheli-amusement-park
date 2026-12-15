@@ -36,7 +36,7 @@ small{display:block;font-size:13px;color:#49646a}#play{padding:10px}
 <h2 id="prompt"></h2><div id="map"><div id="grid"></div></div>
 <div id="note" aria-live="polite"></div><small id="tip"></small>
 <button class="primary" hidden id="next">نقشهٔ بعدی</button><button id="stop">پایان و ثبت رکورد</button></section>
-<section id="board" hidden><h2>🏆 گنج‌یاب‌های جزیره</h2><p id="total"></p><small id="status" role="status"></small><ol id="list"></ol><button id="refresh">تازه‌سازی جدول</button><button id="again" class="primary">بازگشت به ورودی</button></section></main>
+<section id="board" hidden><h2>🏆 گنج‌یاب‌های جزیره</h2><p id="total"></p><small id="status" role="status"></small><div id="rescue" hidden><p id="receipt"></p><button id="copy">انتقال رکورد</button><small id="guide">لینک خصوصی را فقط در مرورگر دیگری روی دستگاه خودت باز کن.</small><textarea dir="ltr" readonly hidden id="backup" style="width:100%"></textarea></div><ol id="list"></ol><button id="refresh">تازه‌سازی جدول</button><button id="again" class="primary">بازگشت به ورودی</button></section></main>
 <script>
 function scoreTarget(seed,turn){
  let n=(seed+Math.imul(turn+1,2654435761))>>>0;
@@ -144,7 +144,7 @@ el('signup').onsubmit=e=>{
 };
 function finish(){
  if(!moves.length||el('play').hidden)return;
- if(!pending||score>=pending.score)pending={seed,moves,name,score};
+ if(!pending||(!pending.originKey&&score>=pending.score))pending={seed,moves,name,score};
  try{localStorage.setItem('island-pending',JSON.stringify(pending))}catch{}
  board(score);
 }
@@ -159,19 +159,48 @@ function renderScores(results){
    const points=document.createElement('strong');points.textContent=fa(row.score)+' 🪙';li.append(points);el('list').append(li);
   });
 }
+function receipt(){
+ el('rescue').hidden=!pending;
+ el('backup').hidden=true;
+ if(pending)el('receipt').textContent=pending.name+' · '+fa(pending.score)+' سکه در انتظار ثبت';
+}
+function readBackup(hash){
+ const record=JSON.parse(decodeURIComponent(hash.slice(8)));
+ if(!record||!Number.isInteger(record.seed)||typeof record.name!=='string'||!record.name.trim()||record.name.length>20||!Array.isArray(record.moves)||!record.moves.length||record.moves.length>49000||!/^[a-f0-9]{64}$/.test(record.originKey))throw Error('invalid');
+ let earned=0,errors=0;
+ record.moves.forEach((move,i)=>{
+  if(errors>=3||!Number.isInteger(move)||move<0||move>48)throw Error('invalid');
+  const q=scoreTarget(record.seed,i);
+  if(move===q.u+7*q.v)earned++;else errors++;
+ });
+ return {name:record.name,seed:record.seed,moves:record.moves,score:earned,originKey:record.originKey};
+}
+el('copy').onclick=async()=>{
+ if(!pending)return;
+ const url=location.href.split('#')[0]+'#rescue='+encodeURIComponent(JSON.stringify({...pending,originKey:pending.originKey||key}));
+ try{
+  await navigator.clipboard.writeText(url);
+  el('guide').textContent='کپی شد. لینک خصوصی را در نوار آدرس کروم خودت بچسبان و باز کن.';
+ }catch{
+  el('backup').hidden=false;el('backup').value=url;el('backup').select();
+  el('guide').textContent='لینک را کپی کن و فقط در مرورگر خودت باز کن.';
+ }
+};
 async function transfer(sent){
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),9000);
  try{
   const response=await fetch('https://saheli-decimal-carnival.finitering8.chatgpt.site/api/treasure',{
-   method:'POST',body:JSON.stringify({key,...sent}),signal:controller.signal,credentials:'omit'
+   method:'POST',body:JSON.stringify({key:sent?.originKey||key,name:sent?.name,moves:sent?.moves,seed:sent?.seed}),signal:controller.signal,credentials:'omit'
   });
   if(!response.ok)throw Error('HTTP '+response.status);
   const data=await response.json();
   if(!Array.isArray(data.results))throw Error('format');
+  if(sent&&!data.results.some(row=>row.mine&&row.score>=sent.score))throw Error('unconfirmed');
   if(sent&&pending===sent){
    pending=null;
    try{localStorage.removeItem('island-pending')}catch{}
+   receipt();
   }
   try{localStorage.setItem('island-cache',JSON.stringify(data.results))}catch{}
   return data.results;
@@ -179,7 +208,7 @@ async function transfer(sent){
 }
 async function board(points){
  const id=++requestId;
- screen('board');
+ screen('board');receipt();
  el('list').replaceChildren();
  if(points!==undefined)el('total').textContent=fa(points)+' سکه در این دور';
  let cached;
@@ -210,10 +239,22 @@ function reconnect(){
  else if(pending&&key)transfer(pending).catch(()=>{});
 }
 window.addEventListener('online',reconnect);
-if(pending&&key)reconnect();
+if(location.hash.startsWith('#rescue=')){
+ try{
+  const recovered=readBackup(location.hash);
+  history.replaceState(null,'',location.pathname+location.search);
+  if(pending&&(pending.originKey||key)!==recovered.originKey)throw Error('pending');
+  if(!confirm('رکورد '+recovered.name+' با '+fa(recovered.score)+' سکه برای جدول عمومی ارسال شود؟'))throw Error('cancel');
+  if(!pending||pending.score<recovered.score)pending=recovered;
+  localStorage.setItem('island-pending',JSON.stringify(pending));
+  board(pending.score);
+ }catch{el('warning').textContent='انتقال انجام نشد. لینک را کامل باز کن و ابتدا رکورد قبلی را ثبت کن.'}
+}else if(pending&&key)board(pending.score);
+window.addEventListener('pageshow',event=>{if(event.persisted&&pending)reconnect()});
+setInterval(()=>{if(pending&&key&&!document.hidden&&navigator.onLine)reconnect()},45000);
 el('next').onclick=()=>lives?show():finish();
 el('stop').onclick=finish;
 el('refresh').onclick=()=>board();
 el('scores').onclick=()=>{el('total').textContent='';board()};
-el('again').onclick=()=>{requestId++;screen('intro')};
+el('again').onclick=()=>{if(pending?.originKey){if(!confirm('ارسال در این مرورگر لغو شود؟ نسخهٔ اصلی روی مرورگر قبلی می‌ماند.'))return;pending=null;localStorage.removeItem('island-pending')}requestId++;screen('intro')};
 </script></html>
