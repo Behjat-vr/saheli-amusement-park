@@ -36,7 +36,7 @@ small{display:block;font-size:13px;color:#49646a}#play{padding:10px}
 <h2 id="prompt"></h2><div id="map"><div id="grid"></div></div>
 <div id="note" aria-live="polite"></div><small id="tip"></small>
 <button class="primary" hidden id="next">نقشهٔ بعدی</button><button id="stop">پایان و ثبت رکورد</button></section>
-<section id="board" hidden><h2>🏆 گنج‌یاب‌های جزیره</h2><p id="total"></p><small id="status" role="status"></small><div id="rescue" hidden><p id="receipt"></p><button id="copy">انتقال رکورد</button><small id="guide">لینک خصوصی را فقط در مرورگر دیگری روی دستگاه خودت باز کن.</small><textarea dir="ltr" readonly hidden id="backup" style="width:100%"></textarea></div><ol id="list"></ol><button id="refresh">تازه‌سازی جدول</button><button id="again" class="primary">بازگشت به ورودی</button></section></main>
+<section id="board" hidden><h2>🏆 گنج‌یاب‌های جزیره</h2><p id="total"></p><small id="status" role="status"></small><div id="rescue" hidden><p id="receipt"></p><button id="copy">انتقال رکورد</button><small id="guide">لینک خصوصی را فقط در مرورگر دیگری روی دستگاه خودت باز کن.</small><textarea dir="ltr" readonly hidden id="backup" style="width:100%"></textarea></div><small id="fresh"></small><ol id="list"></ol><button id="refresh">تازه‌سازی جدول</button><a href="https://saheli-decimal-carnival.finitering8.chatgpt.site/symmetry-scores" target="_blank" rel="noopener" style="font-size:14px">جدول مستقیم سرور</a><button id="again" class="primary">بازگشت به ورودی</button></section></main>
 <script>
 function scoreTarget(seed,turn){
  let n=(seed+Math.imul(turn+1,2654435761))>>>0;
@@ -186,12 +186,12 @@ el('copy').onclick=async()=>{
   el('guide').textContent='لینک را کپی کن و فقط در مرورگر خودت باز کن.';
  }
 };
-async function transfer(sent){
+async function transfer(sent,publicOnly=false){
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),9000);
  try{
-  const response=await fetch('https://saheli-decimal-carnival.finitering8.chatgpt.site/api/treasure',{
-   method:'POST',body:JSON.stringify({key:sent?.originKey||key,name:sent?.name,moves:sent?.moves,seed:sent?.seed}),signal:controller.signal,credentials:'omit'
+  const response=await fetch('https://saheli-decimal-carnival.finitering8.chatgpt.site/api/treasure?t='+Date.now(),publicOnly?{cache:'no-store',signal:controller.signal}:{
+   cache:'no-store',method:'POST',body:JSON.stringify({key:sent?.originKey||key,name:sent?.name,moves:sent?.moves,seed:sent?.seed}),signal:controller.signal,credentials:'omit'
   });
   if(!response.ok)throw Error('HTTP '+response.status);
   const data=await response.json();
@@ -202,40 +202,49 @@ async function transfer(sent){
    try{localStorage.removeItem('island-pending')}catch{}
    receipt();
   }
-  try{localStorage.setItem('island-cache',JSON.stringify(data.results))}catch{}
-  return data.results;
+  return data;
  }finally{clearTimeout(timeout)}
 }
-async function board(points){
+let loading=false;
+function display(data,offline=false){
+ renderScores(data.results);
+ const time=new Date(data.updated).toLocaleTimeString('fa-IR',{timeZone:'Asia/Tehran'});
+ el('fresh').textContent=(offline?'نسخهٔ ذخیره‌شده · ':'دریافت از سرور · ')+time+' تهران';
+ if(!offline)try{localStorage.setItem('island-live',JSON.stringify(data))}catch{}
+}
+async function board(points,quiet=false){
+ if(quiet&&loading)return;
  const id=++requestId;
- screen('board');receipt();
- el('list').replaceChildren();
- if(points!==undefined)el('total').textContent=fa(points)+' سکه در این دور';
- let cached;
- try{cached=JSON.parse(localStorage.getItem('island-cache'));if(Array.isArray(cached))renderScores(cached)}catch{}
- el('status').textContent='در حال دریافت رکوردها…';
- if(!key){el('status').textContent='برای ثبت رکورد، ذخیره‌سازی مرورگر را فعال کن.';return}
- for(let attempt=0;attempt<2;attempt++){
-  if(id!==requestId)return;
-  try{
-   const results=await transfer(pending);
-   if(id===requestId)renderScores(results);
-   return;
-  }catch(error){
-   if(id!==requestId)return;
-   if(!attempt){
-    el('status').textContent='در حال تلاش دوباره…';
-    await new Promise(resolve=>setTimeout(resolve,900));
-   }else{
-    const code=error.message.startsWith('HTTP')?' ('+error.message+')':'';
-    el('status').textContent=(pending?'رکورد در انتظار ارسال است. ':'')+
-     (cached?.length?'آخرین جدول ذخیره‌شده را می‌بینی. ':'جدول آنلاین در دسترس نیست. ')+code;
-   }
-  }
+ loading=true;
+ if(!quiet){
+  screen('board');receipt();
+  el('list').replaceChildren();el('fresh').textContent='';
+  if(points!==undefined)el('total').textContent=fa(points)+' سکه در این دور';
+  el('status').textContent='در حال دریافت رکوردها…';
  }
+ try{
+  let data;
+  try{
+   data=await transfer(pending,!key);
+  }catch{
+   if(id!==requestId)return;
+   data=await transfer(null,true);
+  }
+  if(id!==requestId)return;
+  display(data);
+  if(pending)el('status').textContent='جدول به‌روز است؛ رکورد تو هنوز در انتظار ارسال است.';
+  else if(!key)el('status').textContent='برای ثبت رکورد، ذخیره‌سازی مرورگر را فعال کن.';
+ }catch{
+  if(id!==requestId)return;
+  let cache;
+  try{cache=JSON.parse(localStorage.getItem('island-live'))}catch{}
+  if(cache)display(cache,true);
+  else{el('list').replaceChildren();el('fresh').textContent=''}
+  el('status').textContent=(pending?'رکورد در انتظار ارسال است. ':'')+'اتصال به سرور برقرار نشد. تلاش مجدد خودکار است.';
+ }finally{if(id===requestId)loading=false}
 }
 function reconnect(){
- if(!el('board').hidden)board();
+ if(!el('board').hidden)board(undefined,true);
  else if(pending&&key)transfer(pending).catch(()=>{});
 }
 window.addEventListener('online',reconnect);
@@ -251,10 +260,11 @@ if(location.hash.startsWith('#rescue=')){
  }catch{el('warning').textContent='انتقال انجام نشد. لینک را کامل باز کن و ابتدا رکورد قبلی را ثبت کن.'}
 }else if(pending&&key)board(pending.score);
 window.addEventListener('pageshow',event=>{if(event.persisted&&pending)reconnect()});
-setInterval(()=>{if(pending&&key&&!document.hidden&&navigator.onLine)reconnect()},45000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)reconnect()});
+setInterval(()=>{if(!document.hidden)reconnect()},15000);
 el('next').onclick=()=>lives?show():finish();
 el('stop').onclick=finish;
 el('refresh').onclick=()=>board();
 el('scores').onclick=()=>{el('total').textContent='';board()};
-el('again').onclick=()=>{if(pending?.originKey){if(!confirm('ارسال در این مرورگر لغو شود؟ نسخهٔ اصلی روی مرورگر قبلی می‌ماند.'))return;pending=null;localStorage.removeItem('island-pending')}requestId++;screen('intro')};
+el('again').onclick=()=>{if(pending?.originKey){if(!confirm('ارسال در این مرورگر لغو شود؟ نسخهٔ اصلی روی مرورگر قبلی می‌ماند.'))return;pending=null;localStorage.removeItem('island-pending')}requestId++;loading=false;screen('intro')};
 </script></html>
