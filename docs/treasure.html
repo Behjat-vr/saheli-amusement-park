@@ -139,19 +139,8 @@ function finish(){
  try{localStorage.setItem('island-pending',JSON.stringify(pending))}catch{}
  board(score);
 }
-async function board(points){
- const id=++requestId;
- screen('board');el('list').replaceChildren();
- if(points!==undefined)el('total').textContent=fa(points)+' سکه در این دور';
- el('status').textContent='در حال دریافت رکوردها…';
- if(!key){el('status').textContent='ذخیره‌سازی مرورگر غیرفعال است. ثبت انجام نشد.';return}
- const sent=pending;
- try{
-  const res=await fetch('https://saheli-decimal-carnival.finitering8.chatgpt.site/api/treasure',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,...sent}),signal:AbortSignal.timeout(10000)});
-  if(!res.ok)throw Error();
-  const {results}=await res.json();
-  if(sent&&pending===sent){pending=null;try{localStorage.removeItem('island-pending')}catch{}}
-  if(id!==requestId)return;
+function renderScores(results){
+ el('list').replaceChildren();
   const rank=results.findIndex(r=>r.mine);
   el('status').textContent=rank>=0?'رتبهٔ تو '+fa(rank+1)+' از '+fa(results.length)+' · بهترین رکوردت '+fa(results[rank].score)+' سکه':results.length?'بهترین رکورد هر بازیکن':'اولین گنج‌یاب جزیره باش!';
   results.forEach((row,i)=>{
@@ -160,8 +149,59 @@ async function board(points){
    li.textContent=(['🥇','🥈','🥉'][i]||fa(i+1))+'  '+row.name+(row.mine?' (تو)':'');
    const points=document.createElement('strong');points.textContent=fa(row.score)+' 🪙';li.append(points);el('list').append(li);
   });
- }catch{if(id===requestId)el('status').textContent=sent?'ثبت رکورد تأیید نشد. برای تلاش دوباره «تازه‌سازی جدول» را بزن.':'اتصال برقرار نشد. جدول را تازه کن.'}
 }
+async function transfer(sent){
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),9000);
+ try{
+  const response=await fetch('https://saheli-decimal-carnival.finitering8.chatgpt.site/api/treasure',{
+   method:'POST',body:JSON.stringify({key,...sent}),signal:controller.signal,credentials:'omit'
+  });
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const data=await response.json();
+  if(!Array.isArray(data.results))throw Error('format');
+  if(sent&&pending===sent){
+   pending=null;
+   try{localStorage.removeItem('island-pending')}catch{}
+  }
+  try{localStorage.setItem('island-cache',JSON.stringify(data.results))}catch{}
+  return data.results;
+ }finally{clearTimeout(timeout)}
+}
+async function board(points){
+ const id=++requestId;
+ screen('board');
+ el('list').replaceChildren();
+ if(points!==undefined)el('total').textContent=fa(points)+' سکه در این دور';
+ let cached;
+ try{cached=JSON.parse(localStorage.getItem('island-cache'));if(Array.isArray(cached))renderScores(cached)}catch{}
+ el('status').textContent='در حال دریافت رکوردها…';
+ if(!key){el('status').textContent='برای ثبت رکورد، ذخیره‌سازی مرورگر را فعال کن.';return}
+ for(let attempt=0;attempt<2;attempt++){
+  if(id!==requestId)return;
+  try{
+   const results=await transfer(pending);
+   if(id===requestId)renderScores(results);
+   return;
+  }catch(error){
+   if(id!==requestId)return;
+   if(!attempt){
+    el('status').textContent='در حال تلاش دوباره…';
+    await new Promise(resolve=>setTimeout(resolve,900));
+   }else{
+    const code=error.message.startsWith('HTTP')?' ('+error.message+')':'';
+    el('status').textContent=(pending?'رکورد در انتظار ارسال است. ':'')+
+     (cached?.length?'آخرین جدول ذخیره‌شده را می‌بینی. ':'جدول آنلاین در دسترس نیست. ')+code;
+   }
+  }
+ }
+}
+function reconnect(){
+ if(!el('board').hidden)board();
+ else if(pending&&key)transfer(pending).catch(()=>{});
+}
+window.addEventListener('online',reconnect);
+if(pending&&key)reconnect();
 el('next').onclick=()=>lives?show():finish();
 el('stop').onclick=finish;
 el('refresh').onclick=()=>board();
